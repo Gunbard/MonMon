@@ -1,11 +1,15 @@
 package com.honksoft.monmon
 
 import android.annotation.SuppressLint
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.drawable.ColorDrawable
 import android.hardware.usb.UsbDevice
+import android.icu.number.IntegerWidth
+import android.media.CamcorderProfile
+import android.media.MediaCodec
+import android.media.MediaFormat
+import android.media.MediaRecorder
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -47,6 +51,7 @@ import org.opencv.core.Mat
 import org.opencv.core.Point
 import org.opencv.core.Scalar
 import org.opencv.imgproc.Imgproc
+import java.io.File
 import java.nio.ByteBuffer
 
 /**
@@ -55,6 +60,9 @@ import java.nio.ByteBuffer
 class FullscreenActivity : AppCompatActivity() {
   private val hideHandler = Handler(Looper.myLooper()!!)
   private var cameraHelper: ICameraHelper? = null
+  private var recorder: MediaRecorder? = null
+  private var isRecording = false
+  private var recorderSurface = MediaCodec.createPersistentInputSurface()
   private lateinit var binding: ActivityFullscreenBinding
   private lateinit var fullscreenContent: TextView
   private lateinit var fullscreenContentControls: LinearLayout
@@ -128,6 +136,36 @@ class FullscreenActivity : AppCompatActivity() {
     ContextCompat.checkSelfPermission(
       baseContext, it
     ) == PackageManager.PERMISSION_GRANTED
+  }
+
+  private fun startRecording() {
+    recorder?.stop()
+    recorder = null
+
+    recorder = MediaRecorder()
+    recorder?.apply {
+      val outputDir = baseContext.cacheDir
+      val outputPath = File.createTempFile("recording_${System.currentTimeMillis()}", ".mp4", outputDir).absolutePath
+      setAudioSource(MediaRecorder.AudioSource.MIC)
+      setVideoSource(MediaRecorder.VideoSource.SURFACE)
+      setInputSurface(recorderSurface)
+      setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+      setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+      setVideoEncoder(MediaRecorder.VideoEncoder.H264)
+      setVideoSize(1920, 1080) // Must match the resolution of frames drawn to recorderSurface
+      setVideoFrameRate(30)
+      setAudioEncodingBitRate(AUDIO_ENCODING_BITRATE)
+      setVideoEncodingBitRate(VIDEO_BITRATE)
+      setOrientationHint(ORIENTATION_HINT_DEGREES)
+      setOutputFile(outputPath)
+      prepare()
+      start()
+    }
+  }
+
+  private fun stopRecording() {
+    recorder?.stop()
+    recorder?.reset()
   }
 
   @SuppressLint("ClickableViewAccessibility")
@@ -208,6 +246,20 @@ class FullscreenActivity : AppCompatActivity() {
         cameraHelper?.removeSurface(holder.getSurface())
       }
     })
+
+    binding.recordButton.setOnClickListener {
+      if (isRecording){
+        isRecording = false
+        binding.recordButton.setText("RECORD")
+        stopRecording()
+        cameraHelper?.removeSurface(recorderSurface)
+      } else {
+        isRecording = true
+        binding.recordButton.setText("STOP")
+        startRecording()
+        cameraHelper?.addSurface(recorderSurface, true)
+      }
+    }
   }
 
   override fun onStart() {
@@ -544,5 +596,8 @@ class FullscreenActivity : AppCompatActivity() {
      * and a change of the status and navigation bar.
      */
     private const val UI_ANIMATION_DELAY = 300
+    private const val VIDEO_BITRATE = 4_000_000
+    private const val AUDIO_ENCODING_BITRATE = 128_000
+    private const val ORIENTATION_HINT_DEGREES = 0
   }
 }
