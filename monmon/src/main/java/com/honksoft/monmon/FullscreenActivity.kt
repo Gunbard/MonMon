@@ -1,6 +1,7 @@
 package com.honksoft.monmon
 
 import android.annotation.SuppressLint
+import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.drawable.ColorDrawable
@@ -10,10 +11,13 @@ import android.media.CamcorderProfile
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.media.MediaRecorder
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.util.Log
 import android.view.GestureDetector
 import android.view.Menu
@@ -52,7 +56,12 @@ import org.opencv.core.Point
 import org.opencv.core.Scalar
 import org.opencv.imgproc.Imgproc
 import java.io.File
+import java.io.FileDescriptor
+import java.io.FileOutputStream
 import java.nio.ByteBuffer
+import java.text.DateFormat
+import java.text.SimpleDateFormat
+import java.util.Calendar
 
 /**
  * Activity for Live View of Device
@@ -63,6 +72,7 @@ class FullscreenActivity : AppCompatActivity() {
   private var recorder: MediaRecorder? = null
   private var isRecording = false
   private var recorderSurface = MediaCodec.createPersistentInputSurface()
+  private var currentVideoUri: Uri? = null
   private lateinit var binding: ActivityFullscreenBinding
   private lateinit var fullscreenContent: TextView
   private lateinit var fullscreenContentControls: LinearLayout
@@ -137,35 +147,119 @@ class FullscreenActivity : AppCompatActivity() {
       baseContext, it
     ) == PackageManager.PERMISSION_GRANTED
   }
+  private fun createVideoOutputFileDescriptor(): FileDescriptor? {
+    val fileName = "VID_${System.currentTimeMillis()}.mp4"
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      val values = ContentValues().apply {
+        put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
+        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+        put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/Monmon")
+        put(MediaStore.Video.Media.IS_PENDING, 1) // Hide from gallery until recording finishes
+      }
+
+      val resolver = contentResolver
+      val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+      currentVideoUri = uri
+
+      return uri?.let {
+        resolver.openFileDescriptor(it, "w")?.fileDescriptor
+      }
+    } else {
+      // Legacy fallback for Android 9 (API 28) and below (requires WRITE_EXTERNAL_STORAGE)
+      val moviesDir = File(
+        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+        "Monmon"
+      )
+      if (!moviesDir.exists()) moviesDir.mkdirs()
+
+      val videoFile = File(moviesDir, fileName)
+      currentVideoUri = Uri.fromFile(videoFile)
+      return FileOutputStream(videoFile).fd
+    }
+  }
 
   private fun startRecording() {
     recorder?.stop()
+    recorder?.release()
     recorder = null
 
     recorder = MediaRecorder()
+
+    val df: DateFormat = SimpleDateFormat("yyyyMMdd_HH-mm-ss_SSS")
+    val timeStamp = df.format(Calendar.getInstance().time)
+    val contentValues = ContentValues().apply {
+      put(MediaStore.Video.Media.DISPLAY_NAME, "${timeStamp}.mp4")
+      put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+      put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/MonMonApp") // Organizes it in a folder
+    }
+    val videoUri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, contentValues)
+    val path = videoUri?.let {
+      contentResolver.query(it, null, null, null, null)?.use { cursor ->
+        val pathIndex = cursor.getColumnIndex(MediaStore.Video.Media.DATA)
+        cursor.moveToFirst()
+        cursor.getString(pathIndex)
+      }
+    } ?: ""
+
+    Log.d("Recording", "Saving to path: $path")
+
     recorder?.apply {
-      val outputDir = baseContext.cacheDir
-      val outputPath = File.createTempFile("recording_${System.currentTimeMillis()}", ".mp4", outputDir).absolutePath
+      // EVERYTHING HERE IS REQUIRED BEFORE CALLING PREPARE()
+      // THIS ISN'T FUCKING DOCUMENTED PROPERLY AND THE EXCEPTION THROWN IS NOT FUCKING HELPFUL
+      // FUCK YOU GOOGLE
       setAudioSource(MediaRecorder.AudioSource.MIC)
       setVideoSource(MediaRecorder.VideoSource.SURFACE)
       setInputSurface(recorderSurface)
       setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
       setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-      setVideoEncoder(MediaRecorder.VideoEncoder.H264)
+      setVideoEncoder(MediaRecorder.VideoEncoder.HEVC)
       setVideoSize(1920, 1080) // Must match the resolution of frames drawn to recorderSurface
       setVideoFrameRate(30)
       setAudioEncodingBitRate(AUDIO_ENCODING_BITRATE)
       setVideoEncodingBitRate(VIDEO_BITRATE)
       setOrientationHint(ORIENTATION_HINT_DEGREES)
-      setOutputFile(outputPath)
-      prepare()
-      start()
+      val fd = createVideoOutputFileDescriptor()
+        ?: throw IllegalStateException("Failed to create MediaStore FileDescriptor")
+      setOutputFile(fd)
+      try {
+        prepare()
+        start()
+        Log.d("Recording", "Started successfully")
+      } catch (e: Exception) {
+        Log.e("Recording", "prepare failed: ${e.message}")
+      }
     }
   }
 
   private fun stopRecording() {
-    recorder?.stop()
-    recorder?.reset()
+    if (!isRecording) {
+      return
+    }
+
+    try {
+      recorder?.stop()
+
+      // Mark recording as complete so it shows up in Gallery/Photos
+      currentVideoUri?.let { uri ->
+        val values = ContentValues().apply {
+          put(MediaStore.Video.Media.IS_PENDING, 0)
+        }
+        contentResolver.update(uri, values, null, null)
+      }
+    } catch (e: RuntimeException) {
+      Log.w(TAG, "MediaRecorder.stop() failed: ${e.message}")
+      // Remove empty/corrupt entry on failure
+      currentVideoUri?.let { uri ->
+        contentResolver.delete(uri, null, null)
+      }
+    } finally {
+      recorder?.reset()
+      recorder?.release()
+      recorder = null
+      currentVideoUri = null
+      isRecording = false
+    }
   }
 
   @SuppressLint("ClickableViewAccessibility")
@@ -249,10 +343,10 @@ class FullscreenActivity : AppCompatActivity() {
 
     binding.recordButton.setOnClickListener {
       if (isRecording){
-        isRecording = false
         binding.recordButton.setText("RECORD")
         stopRecording()
         cameraHelper?.removeSurface(recorderSurface)
+        isRecording = false
       } else {
         isRecording = true
         binding.recordButton.setText("STOP")

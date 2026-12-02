@@ -50,6 +50,9 @@
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|center"
             android:layout_marginBottom="64dp"
+            android:background="@android:drawable/btn_default"
+            android:backgroundTint="#85A4CEE6"
+            android:backgroundTintMode="multiply"
             android:text="Record" />
     </FrameLayout>
 
