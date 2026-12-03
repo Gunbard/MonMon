@@ -20,6 +20,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
 import android.view.GestureDetector
@@ -32,6 +33,7 @@ import android.view.SurfaceHolder
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.widget.Chronometer
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -76,6 +78,8 @@ class FullscreenActivity : AppCompatActivity() {
   private var isRecording = false
   private var recorderSurface = MediaCodec.createPersistentInputSurface()
   private var currentVideoUri: Uri? = null
+
+  private lateinit var recordingTimer: Chronometer
   private lateinit var binding: ActivityFullscreenBinding
   private lateinit var fullscreenContent: TextView
   private lateinit var fullscreenContentControls: LinearLayout
@@ -232,6 +236,9 @@ class FullscreenActivity : AppCompatActivity() {
       try {
         prepare()
         start()
+        recordingTimer.base = SystemClock.elapsedRealtime()
+        recordingTimer.visibility = View.VISIBLE
+        recordingTimer.start()
         Log.d("Recording", "Started successfully")
       } catch (e: Exception) {
         Log.e("Recording", "prepare failed: ${e.message}")
@@ -266,6 +273,9 @@ class FullscreenActivity : AppCompatActivity() {
       recorder = null
       currentVideoUri = null
       isRecording = false
+      recordingTimer.stop()
+      recordingTimer.visibility = View.GONE
+      recordingTimer.base = SystemClock.elapsedRealtime()
     }
   }
 
@@ -293,6 +303,7 @@ class FullscreenActivity : AppCompatActivity() {
     isFullscreen = true
 
     imageTools = ImageTools(this)
+    recordingTimer = findViewById(R.id.recordingTimer)
 
     // Set up the user interaction to manually show or hide the system UI.
     fullscreenContent = binding.fullscreenContent

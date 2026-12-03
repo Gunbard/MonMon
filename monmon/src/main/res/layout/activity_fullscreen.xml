@@ -35,6 +35,20 @@
             android:textStyle="bold"
             android:visibility="visible" />
 
+        <Chronometer
+            android:id="@+id/recordingTimer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top"
+            android:layout_marginTop="16dp"
+            android:layout_marginStart="32dp"
+            android:background="#80000000"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="4dp"
+            android:textColor="#FFFFFF"
+            android:textSize="32sp"
+            android:visibility="gone" />
+
     </FrameLayout>
 
     <!-- This FrameLayout insets its children based on system windows using
