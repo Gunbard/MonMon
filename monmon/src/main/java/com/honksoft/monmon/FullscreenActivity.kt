@@ -2,11 +2,14 @@ package com.honksoft.monmon
 
 import android.annotation.SuppressLint
 import android.content.ContentValues
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.drawable.ColorDrawable
 import android.hardware.usb.UsbDevice
 import android.icu.number.IntegerWidth
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.CamcorderProfile
 import android.media.MediaCodec
 import android.media.MediaFormat
@@ -179,30 +182,22 @@ class FullscreenActivity : AppCompatActivity() {
     }
   }
 
+  private fun findUsbAudioInputDevice(): AudioDeviceInfo? {
+    val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    val inputDevices = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)
+
+    return inputDevices.firstOrNull { device ->
+      device.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
+              device.type == AudioDeviceInfo.TYPE_USB_HEADSET
+    }
+  }
+
   private fun startRecording() {
     recorder?.stop()
     recorder?.release()
     recorder = null
 
     recorder = MediaRecorder()
-
-    val df: DateFormat = SimpleDateFormat("yyyyMMdd_HH-mm-ss_SSS")
-    val timeStamp = df.format(Calendar.getInstance().time)
-    val contentValues = ContentValues().apply {
-      put(MediaStore.Video.Media.DISPLAY_NAME, "${timeStamp}.mp4")
-      put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-      put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/MonMonApp") // Organizes it in a folder
-    }
-    val videoUri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, contentValues)
-    val path = videoUri?.let {
-      contentResolver.query(it, null, null, null, null)?.use { cursor ->
-        val pathIndex = cursor.getColumnIndex(MediaStore.Video.Media.DATA)
-        cursor.moveToFirst()
-        cursor.getString(pathIndex)
-      }
-    } ?: ""
-
-    Log.d("Recording", "Saving to path: $path")
 
     recorder?.apply {
       // EVERYTHING HERE IS REQUIRED BEFORE CALLING PREPARE()
@@ -222,6 +217,18 @@ class FullscreenActivity : AppCompatActivity() {
       val fd = createVideoOutputFileDescriptor()
         ?: throw IllegalStateException("Failed to create MediaStore FileDescriptor")
       setOutputFile(fd)
+
+      // Route audio input to the UVC/USB device if available (API 28+)
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val usbMic = findUsbAudioInputDevice()
+        if (usbMic != null) {
+          setPreferredDevice(usbMic)
+          Log.i(TAG, "Recording audio from USB device: ${usbMic.productName}")
+        } else {
+          Log.w(TAG, "No USB audio input found, falling back to default mic")
+        }
+      }
+
       try {
         prepare()
         start()
