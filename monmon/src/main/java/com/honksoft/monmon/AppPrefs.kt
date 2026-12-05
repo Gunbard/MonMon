@@ -27,4 +27,5 @@ object PreferenceKeys {
   val PEAK_COLOR = intPreferencesKey("peak_color")
   val REDUCED_RES = booleanPreferencesKey("reduced_res")
   val SAVE_TO_SD = booleanPreferencesKey("save_to_sd")
+  val HIGH_QUALITY = booleanPreferencesKey("high_quality")
 }

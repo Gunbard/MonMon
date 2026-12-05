@@ -79,6 +79,7 @@ class FullscreenActivity : AppCompatActivity() {
   private var isRecording = false
   private var saveToSd = false
   private var reduceRes = false
+  private var highQuality = false
   private var recorderSurface = MediaCodec.createPersistentInputSurface()
   private var currentVideoUri: Uri? = null
   private lateinit var recordingTimer: Chronometer
@@ -244,7 +245,13 @@ class FullscreenActivity : AppCompatActivity() {
 
       setVideoFrameRate(30)
       setAudioEncodingBitRate(AUDIO_ENCODING_BITRATE)
-      setVideoEncodingBitRate(VIDEO_BITRATE)
+
+      if (highQuality) {
+        setVideoEncodingBitRate(VIDEO_BITRATE_HIGH)
+      } else {
+        setVideoEncodingBitRate(VIDEO_BITRATE)
+      }
+
       setOrientationHint(ORIENTATION_HINT_DEGREES)
       val fd = createVideoOutputFileDescriptor()
         ?: throw IllegalStateException("Failed to create MediaStore FileDescriptor")
@@ -498,6 +505,7 @@ class FullscreenActivity : AppCompatActivity() {
       lifecycleScope.launch {
         dataStore.data.collect { prefs ->
           saveToSd = prefs[PreferenceKeys.SAVE_TO_SD] ?: false
+          highQuality = prefs[PreferenceKeys.HIGH_QUALITY] ?: false
 
           if (cameraHelper?.supportedSizeList == null) {
             Toast.makeText(
@@ -738,8 +746,9 @@ class FullscreenActivity : AppCompatActivity() {
      * and a change of the status and navigation bar.
      */
     private const val UI_ANIMATION_DELAY = 300
-    private const val VIDEO_BITRATE = 4_000_000
-    private const val AUDIO_ENCODING_BITRATE = 128_000
+    private const val VIDEO_BITRATE = 8_000_000
+    private const val VIDEO_BITRATE_HIGH = 16_000_000
+    private const val AUDIO_ENCODING_BITRATE = 160_000
     private const val ORIENTATION_HINT_DEGREES = 0
   }
 }

@@ -45,6 +45,7 @@ class ViewSettingsFragment : DialogFragment() {
         val peakColor = prefs[PreferenceKeys.PEAK_COLOR] ?: PrefsPeakColorType.RED.ordinal
         val reduceRes = prefs[PreferenceKeys.REDUCED_RES] ?: false
         val saveToSd = prefs[PreferenceKeys.SAVE_TO_SD] ?: false
+        val highQuality = prefs[PreferenceKeys.HIGH_QUALITY] ?: false
 
         binding.thresholdSlider.value = peakThreshold.toFloat()
 
@@ -64,6 +65,7 @@ class ViewSettingsFragment : DialogFragment() {
 
         binding.reduceRes.isChecked = reduceRes
         binding.saveToSd.isChecked = saveToSd
+        binding.highQuality.isChecked = highQuality
       }
     }
 
@@ -125,6 +127,14 @@ class ViewSettingsFragment : DialogFragment() {
       lifecycleScope.launch {
         requireContext().dataStore.edit { prefs ->
           prefs[PreferenceKeys.SAVE_TO_SD] = isChecked
+        }
+      }
+    }
+
+    binding.highQuality.setOnCheckedChangeListener { _, isChecked ->
+      lifecycleScope.launch {
+        requireContext().dataStore.edit { prefs ->
+          prefs[PreferenceKeys.HIGH_QUALITY] = isChecked
         }
       }
     }
