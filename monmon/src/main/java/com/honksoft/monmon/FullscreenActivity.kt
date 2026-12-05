@@ -7,12 +7,9 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.drawable.ColorDrawable
 import android.hardware.usb.UsbDevice
-import android.icu.number.IntegerWidth
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
-import android.media.CamcorderProfile
 import android.media.MediaCodec
-import android.media.MediaFormat
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
@@ -509,6 +506,11 @@ class FullscreenActivity : AppCompatActivity() {
           saveToSd = prefs[PreferenceKeys.SAVE_TO_SD] ?: false
           highQuality = prefs[PreferenceKeys.HIGH_QUALITY] ?: false
 
+          val hideRecordButton = prefs[PreferenceKeys.HIDE_RECORD_BUTTON] ?: false
+          if (hideRecordButton) {
+            binding.recordButton.visibility = View.GONE
+          }
+
           if (cameraHelper?.supportedSizeList == null) {
             Toast.makeText(
               this@FullscreenActivity,
@@ -555,6 +557,9 @@ class FullscreenActivity : AppCompatActivity() {
             dontEdge = prefs[PreferenceKeys.PEAK_VISIBILITY] == PrefsPeakVisiblityType.OFF.ordinal
             color = prefs[PreferenceKeys.PEAK_COLOR] ?: 0
             threshold = prefs[PreferenceKeys.PEAK_THRESHOLD] ?: 40
+
+            val hideRecordButton = prefs[PreferenceKeys.HIDE_RECORD_BUTTON] ?: false
+            binding.recordButton.visibility = if (hideRecordButton) View.GONE else View.VISIBLE
           }
         }
 

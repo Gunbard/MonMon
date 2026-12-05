@@ -28,4 +28,5 @@ object PreferenceKeys {
   val REDUCED_RES = booleanPreferencesKey("reduced_res")
   val SAVE_TO_SD = booleanPreferencesKey("save_to_sd")
   val HIGH_QUALITY = booleanPreferencesKey("high_quality")
+  val HIDE_RECORD_BUTTON = booleanPreferencesKey("hide_record_button")
 }

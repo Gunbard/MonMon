@@ -83,6 +83,7 @@
             android:background="@android:drawable/btn_default"
             android:backgroundTint="#85A4CEE6"
             android:backgroundTintMode="multiply"
-            android:text="Record" />
+            android:text="Record"
+            android:visibility="gone" />
     </FrameLayout>
 </RelativeLayout>

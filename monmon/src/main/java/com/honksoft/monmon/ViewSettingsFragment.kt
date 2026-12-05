@@ -46,6 +46,7 @@ class ViewSettingsFragment : DialogFragment() {
         val reduceRes = prefs[PreferenceKeys.REDUCED_RES] ?: false
         val saveToSd = prefs[PreferenceKeys.SAVE_TO_SD] ?: false
         val highQuality = prefs[PreferenceKeys.HIGH_QUALITY] ?: false
+        val hideRecord = prefs[PreferenceKeys.HIDE_RECORD_BUTTON] ?: false
 
         binding.thresholdSlider.value = peakThreshold.toFloat()
 
@@ -66,6 +67,7 @@ class ViewSettingsFragment : DialogFragment() {
         binding.reduceRes.isChecked = reduceRes
         binding.saveToSd.isChecked = saveToSd
         binding.highQuality.isChecked = highQuality
+        binding.hideRecord.isChecked = hideRecord
       }
     }
 
@@ -135,6 +137,14 @@ class ViewSettingsFragment : DialogFragment() {
       lifecycleScope.launch {
         requireContext().dataStore.edit { prefs ->
           prefs[PreferenceKeys.HIGH_QUALITY] = isChecked
+        }
+      }
+    }
+
+    binding.hideRecord.setOnCheckedChangeListener { _, isChecked ->
+      lifecycleScope.launch {
+        requireContext().dataStore.edit { prefs ->
+          prefs[PreferenceKeys.HIDE_RECORD_BUTTON] = isChecked
         }
       }
     }
