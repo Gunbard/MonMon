@@ -39,6 +39,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -76,9 +77,9 @@ class FullscreenActivity : AppCompatActivity() {
   private var cameraHelper: ICameraHelper? = null
   private var recorder: MediaRecorder? = null
   private var isRecording = false
+  private var saveToSd = false
   private var recorderSurface = MediaCodec.createPersistentInputSurface()
   private var currentVideoUri: Uri? = null
-
   private lateinit var recordingTimer: Chronometer
   private lateinit var binding: ActivityFullscreenBinding
   private lateinit var fullscreenContent: TextView
@@ -158,29 +159,42 @@ class FullscreenActivity : AppCompatActivity() {
     val fileName = "VID_${System.currentTimeMillis()}.mp4"
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      val sdCardVolume = getRemovableStorageVolumeName()
+      val collectionUri = if (sdCardVolume != null && saveToSd) {
+        Log.i(TAG, "Saving recording to SD card volume: $sdCardVolume")
+        MediaStore.Video.Media.getContentUri(sdCardVolume)
+      } else {
+        Log.i(TAG, "No SD card found or save to internal storage requested, saving to internal storage")
+        MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+      }
+
       val values = ContentValues().apply {
         put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
         put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
         put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/Monmon")
-        put(MediaStore.Video.Media.IS_PENDING, 1) // Hide from gallery until recording finishes
+        put(MediaStore.Video.Media.IS_PENDING, 1)
       }
 
-      val resolver = contentResolver
-      val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+      val uri = contentResolver.insert(collectionUri, values)
       currentVideoUri = uri
 
       return uri?.let {
-        resolver.openFileDescriptor(it, "w")?.fileDescriptor
+        contentResolver.openFileDescriptor(it, "w")?.fileDescriptor
       }
     } else {
-      // Legacy fallback for Android 9 (API 28) and below (requires WRITE_EXTERNAL_STORAGE)
-      val moviesDir = File(
+      // Legacy Android 9 (API 28) and below:
+      // getExternalFilesDirs() returns [0] = internal, [1] = removable SD card (if mounted)
+      val externalDirs = getExternalFilesDirs(Environment.DIRECTORY_MOVIES)
+      val targetDir = externalDirs.firstOrNull { dir ->
+        dir != null && Environment.isExternalStorageRemovable(dir) &&
+                Environment.getExternalStorageState(dir) == Environment.MEDIA_MOUNTED
+      } ?: File(
         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
         "Monmon"
       )
-      if (!moviesDir.exists()) moviesDir.mkdirs()
 
-      val videoFile = File(moviesDir, fileName)
+      if (!targetDir.exists()) targetDir.mkdirs()
+      val videoFile = File(targetDir, fileName)
       currentVideoUri = Uri.fromFile(videoFile)
       return FileOutputStream(videoFile).fd
     }
@@ -194,6 +208,12 @@ class FullscreenActivity : AppCompatActivity() {
       device.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
               device.type == AudioDeviceInfo.TYPE_USB_HEADSET
     }
+  }
+
+  @RequiresApi(Build.VERSION_CODES.Q)
+  private fun getRemovableStorageVolumeName(): String? {
+    val volumeNames = MediaStore.getExternalVolumeNames(this)
+    return volumeNames.firstOrNull { it != MediaStore.VOLUME_EXTERNAL_PRIMARY }
   }
 
   private fun startRecording() {
@@ -469,6 +489,8 @@ class FullscreenActivity : AppCompatActivity() {
       //Log.d(TAG, "Sizes:  %s".format(cameraHelper?.supportedSizeList))
       lifecycleScope.launch {
         dataStore.data.collect { prefs ->
+          saveToSd = prefs[PreferenceKeys.SAVE_TO_SD] ?: false
+
           if (cameraHelper?.supportedSizeList == null) {
             Toast.makeText(
               this@FullscreenActivity,

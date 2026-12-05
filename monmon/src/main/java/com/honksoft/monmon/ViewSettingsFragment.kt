@@ -44,6 +44,7 @@ class ViewSettingsFragment : DialogFragment() {
           prefs[PreferenceKeys.PEAK_VISIBILITY] ?: PrefsPeakVisiblityType.OVERLAY.ordinal
         val peakColor = prefs[PreferenceKeys.PEAK_COLOR] ?: PrefsPeakColorType.RED.ordinal
         val reduceRes = prefs[PreferenceKeys.REDUCED_RES] ?: false
+        val saveToSd = prefs[PreferenceKeys.SAVE_TO_SD] ?: false
 
         binding.thresholdSlider.value = peakThreshold.toFloat()
 
@@ -62,6 +63,7 @@ class ViewSettingsFragment : DialogFragment() {
         }
 
         binding.reduceRes.isChecked = reduceRes
+        binding.saveToSd.isChecked = saveToSd
       }
     }
 
@@ -115,6 +117,14 @@ class ViewSettingsFragment : DialogFragment() {
       lifecycleScope.launch {
         requireContext().dataStore.edit { prefs ->
           prefs[PreferenceKeys.REDUCED_RES] = isChecked
+        }
+      }
+    }
+
+    binding.saveToSd.setOnCheckedChangeListener { _, isChecked ->
+      lifecycleScope.launch {
+        requireContext().dataStore.edit { prefs ->
+          prefs[PreferenceKeys.SAVE_TO_SD] = isChecked
         }
       }
     }
