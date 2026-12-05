@@ -158,7 +158,9 @@ class FullscreenActivity : AppCompatActivity() {
     ) == PackageManager.PERMISSION_GRANTED
   }
   private fun createVideoOutputFileDescriptor(): FileDescriptor? {
-    val fileName = "VID_${System.currentTimeMillis()}.mp4"
+    val df: DateFormat = SimpleDateFormat("yyyyMMdd_HH-mm-ss")
+    val timeStamp = df.format(Calendar.getInstance().time)
+    val fileName = "MONMON_${timeStamp}.mp4"
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
       val sdCardVolume = getRemovableStorageVolumeName()
