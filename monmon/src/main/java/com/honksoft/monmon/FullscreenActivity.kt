@@ -78,6 +78,7 @@ class FullscreenActivity : AppCompatActivity() {
   private var recorder: MediaRecorder? = null
   private var isRecording = false
   private var saveToSd = false
+  private var reduceRes = false
   private var recorderSurface = MediaCodec.createPersistentInputSurface()
   private var currentVideoUri: Uri? = null
   private lateinit var recordingTimer: Chronometer
@@ -233,7 +234,14 @@ class FullscreenActivity : AppCompatActivity() {
       setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
       setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
       setVideoEncoder(MediaRecorder.VideoEncoder.HEVC)
-      setVideoSize(1920, 1080) // Must match the resolution of frames drawn to recorderSurface
+
+      // Must match the resolution of frames drawn to recorderSurface
+      if (reduceRes) {
+        setVideoSize(1280, 720)
+      } else {
+        setVideoSize(1920, 1080)
+      }
+
       setVideoFrameRate(30)
       setAudioEncodingBitRate(AUDIO_ENCODING_BITRATE)
       setVideoEncodingBitRate(VIDEO_BITRATE)
@@ -500,7 +508,7 @@ class FullscreenActivity : AppCompatActivity() {
             return@collect
           }
 
-          val reduceRes = prefs[PreferenceKeys.REDUCED_RES] ?: false
+          reduceRes = prefs[PreferenceKeys.REDUCED_RES] ?: false
           cameraHelper?.stopPreview()
 
           if (reduceRes) {
