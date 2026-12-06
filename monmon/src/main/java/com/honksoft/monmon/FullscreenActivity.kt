@@ -500,7 +500,7 @@ class FullscreenActivity : AppCompatActivity() {
     }
 
     override fun onCameraOpen(device: UsbDevice?) {
-      //Log.d(TAG, "Sizes:  %s".format(cameraHelper?.supportedSizeList))
+      Log.d(TAG, "Sizes:  %s".format(cameraHelper?.supportedSizeList))
       lifecycleScope.launch {
         dataStore.data.collect { prefs ->
           saveToSd = prefs[PreferenceKeys.SAVE_TO_SD] ?: false
@@ -521,30 +521,25 @@ class FullscreenActivity : AppCompatActivity() {
           }
 
           reduceRes = prefs[PreferenceKeys.REDUCED_RES] ?: false
-          cameraHelper?.stopPreview()
+          var selectedSize = Size(7, 1280, 720, 30, listOf(30))
+          // TODO: Add a size selector dropdown
 
-          if (reduceRes) {
-            var selectedSize = Size(7, 1280, 720, 30, listOf(30))
-            for (size in cameraHelper?.supportedSizeList!!) {
-              if (size.height == 720) {
+          for (size in cameraHelper?.supportedSizeList!!) {
+            if (size.type == UVCCamera.UVC_VS_FRAME_MJPEG) {
+              if (reduceRes && size.height == 720) {
+                selectedSize = size
+                break
+              } else if (!reduceRes && size.height == 1080) {
                 selectedSize = size
                 break
               }
             }
-            cameraHelper?.previewSize = selectedSize
-          } else {
-            // Look for first size closest to 1080p. Ignore fps rating
-            // TODO: Add a size selector dropdown
-            var selectedSize = Size(7, 1280, 720, 30, listOf(30))
-            for (size in cameraHelper?.supportedSizeList!!) {
-              if (size.height == 1080) {
-                selectedSize = size
-                break
-              }
-            }
-            cameraHelper?.previewSize = selectedSize
           }
 
+          Log.d(TAG, "Selected size:  %s".format(selectedSize))
+          cameraHelper?.stopPreview()
+          kotlinx.coroutines.delay(250)
+          cameraHelper?.previewSize = selectedSize
           cameraHelper?.startPreview()
         }
       }

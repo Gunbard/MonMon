@@ -172,7 +172,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Recordings are 1080p HEVC at 8 Mbps. Enable High Quality to bump the bitrate to 16 Mbps." />
+            android:text="Recordings are 1080p (or 720p) HEVC at 8 Mbps. Enable High Quality to bump the bitrate to 16 Mbps." />
 
         <Switch
             android:id="@+id/highQuality"
